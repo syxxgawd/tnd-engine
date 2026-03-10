@@ -1,0 +1,76 @@
+plugins {
+    id 'java'
+    id 'maven-publish'
+}
+
+def user = findProperty("repo.syxx.user")
+def pass = findProperty("repo.syxx.pass")
+
+group = 'net.mexish.tnd'
+version = '1.2-8'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    mavenLocal()
+}
+
+dependencies {
+    implementation "net.mexish.libs:net-basic:0.0.2-5-j25"
+
+    compileOnly "org.projectlombok:lombok:1.18.42"
+    annotationProcessor "org.projectlombok:lombok:1.18.42"
+
+    compileOnly 'org.jetbrains:annotations:26.0.2-1'
+
+    testCompileOnly "org.projectlombok:lombok:1.18.42"
+    testAnnotationProcessor "org.projectlombok:lombok:1.18.42"
+
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks {
+    compileJava {
+        options.release.set(25)
+        options.encoding = "UTF-8"
+        options.compilerArgs += ["--enable-preview"]
+    }
+
+    jar {
+        finalizedBy(publishToMavenLocal)
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            credentials {
+                username = user
+                password = pass
+            }
+
+            if (project.version.endsWith("-SNAPSHOT")) {
+                url = "https://repo.syxx.ru/repository/maven-snapshots/"
+            } else {
+                url = "https://repo.syxx.ru/repository/maven-releases/"
+            }
+        }
+    }
+
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
+}
