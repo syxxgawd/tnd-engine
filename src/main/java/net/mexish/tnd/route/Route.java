@@ -29,7 +29,7 @@ public final class Route {
     @NonFinal MiddleWare middleWare;
 
     public void execute(final @NonNull RequestProcessingContext ctx) throws UnauthorizedException {
-        if (group != null) {
+        if (group != null && group.middleWare() != null) {
             group.middleWare().process(ctx);
         } else if (middleWare != null) {
             middleWare.process(ctx);

@@ -13,6 +13,8 @@ import net.mexish.tnd.context.RequestProcessingContext;
 import net.mexish.tnd.exception.RouteMissingException;
 import net.mexish.tnd.exception.UnauthorizedException;
 
+import java.io.IOException;
+
 /**
  * @author mexish
  */
@@ -47,4 +49,13 @@ public final class HttpRequestHandler extends SimpleChannelInboundHandler<FullHt
             throw new RuntimeException(t);
         }
     }
+
+    @Override
+    public void exceptionCaught(final @NonNull ChannelHandlerContext ctx,
+                                final @NonNull Throwable cause) {
+        if (cause instanceof IOException) {
+            ctx.close();
+        }
+    }
+
 }
