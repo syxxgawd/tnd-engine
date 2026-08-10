@@ -10,6 +10,8 @@ import io.netty.handler.stream.ChunkedFile;
 import io.netty.util.CharsetUtil;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import net.mexish.tnd.MexicanWebServer;
+import net.mexish.tnd.exception.UnauthorizedException;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.RandomAccessFile;
@@ -17,9 +19,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-// TODO switch between chunked/zc
 /**
- * simple context impl with chunked encoding for files
+ * simple context impl with chunked & zero-copy encoding for files
  * @author mexish
  */
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -28,6 +29,8 @@ public final class RequestProcessingContext {
 
     FullHttpRequest req;
     ChannelHandlerContext nettyCtx;
+
+    MexicanWebServer core;
 
     AtomicBoolean responded = new AtomicBoolean(false);
 
@@ -68,7 +71,6 @@ public final class RequestProcessingContext {
         return nettyCtx.channel().writeAndFlush(o);
     }
 
-    // def chunked impl
     public void respondWithFile(final @NonNull Path path, final @NonNull Object type) {
         if (!responded.compareAndSet(false, true)) {
             return;
@@ -78,9 +80,33 @@ public final class RequestProcessingContext {
             val raf = new RandomAccessFile(path.toFile(), "r");
             val len = raf.length();
             val res = new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
-            HttpUtil.setTransferEncodingChunked(res, true);
-            res.headers().set(HttpHeaderNames.CONTENT_TYPE, type);
+            val useZeroCopy = len > core.getConfig().zeroCopyThreshold();
+            val keepAlive = HttpUtil.isKeepAlive(req);
 
+            res.headers().set(HttpHeaderNames.CONTENT_TYPE, type);
+            HttpUtil.setKeepAlive(res, keepAlive);
+
+            if (useZeroCopy) {
+                res.headers().set(HttpHeaderNames.CONTENT_LENGTH, len);
+                write(res);
+
+                val future = writeAndFlush(new DefaultFileRegion(raf.getChannel(), 0, len));
+
+                if (future == null) {
+                    raf.close();
+                    nettyCtx.close();
+                    return;
+                }
+
+                future.addListener(_ -> {
+                    raf.close();
+                    nettyCtx.close();
+                });
+
+                return;
+            } // else do chunked
+
+            HttpUtil.setTransferEncodingChunked(res, true);
             write(res);
             writeAndFlush(new HttpChunkedInput(new ChunkedFile(raf, 0, len, 8192)));
             writeLastCloseRaf(raf);
@@ -107,6 +133,10 @@ public final class RequestProcessingContext {
     }
 
     public void terminate(final HttpResponseStatus code, final @NonNull String reason) {
+        if (!responded.compareAndSet(false, true)) {
+            return;
+        }
+
         val res = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, code, Unpooled.copiedBuffer(reason, CharsetUtil.UTF_8));
         res.headers().set(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.TEXT_PLAIN + "; charset=UTF-8");
         val future = writeAndFlush(res);
@@ -116,6 +146,10 @@ public final class RequestProcessingContext {
         }
 
         future.addListener(ChannelFutureListener.CLOSE);
+    }
+
+    public void throwUnauthorized() {
+        throw new UnauthorizedException();
     }
 
     public String header(final @NonNull String name) {
@@ -140,6 +174,10 @@ public final class RequestProcessingContext {
         }
 
         future.addListener(_ -> raf.close());
+    }
+
+    public boolean hasResponded() {
+        return responded.get();
     }
 
 }

@@ -6,7 +6,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 import lombok.experimental.FieldDefaults;
-import net.mexish.tnd.auth.AuthProvider;
+import net.mexish.tnd.middleware.MiddleWare;
 import net.mexish.tnd.context.RequestProcessingContext;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -22,16 +22,16 @@ import java.util.function.Consumer;
 @Getter
 public final class RouteGroup {
     Consumer<RequestProcessingContext> proc;
-    AuthProvider authProvider;
+    MiddleWare middleWare;
 
     @Contract("_, _ -> new")
     public static @NotNull RouteGroup of(final Consumer<RequestProcessingContext> proc,
-                                         final AuthProvider authProvider) {
-        return new RouteGroup(proc, authProvider);
+                                         final MiddleWare middleWare) {
+        return new RouteGroup(proc, middleWare);
     }
 
     @Contract("_ -> new")
-    public static @NotNull RouteGroup auth(final @NonNull AuthProvider provider) {
-        return of(null, provider);
+    public static @NotNull RouteGroup middleWare(final @NonNull MiddleWare middleWare) {
+        return of(null, middleWare);
     }
 }

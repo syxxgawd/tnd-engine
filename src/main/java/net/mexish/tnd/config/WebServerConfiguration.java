@@ -25,10 +25,14 @@ public final class WebServerConfiguration {
 
     Path pageDir;
 
+    boolean suppressUnauthorized;
+
+    int zeroCopyThreshold;
+
     public WebServerConfiguration(final @Nullable String sockName,
                                   final @Nullable String host,
                                   final int port) {
-        this(sockName, host, port, Paths.get("."));
+        this(sockName, host, port, Paths.get("."), false, 8192);
     }
 
     public WebServerConfiguration(final @NotNull String sockName) {

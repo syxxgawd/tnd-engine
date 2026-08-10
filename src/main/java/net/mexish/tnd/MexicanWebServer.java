@@ -4,8 +4,8 @@ import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.stream.ChunkedWriteHandler;
 import lombok.*;
-import lombok.experimental.Accessors;
 import lombok.experimental.FieldDefaults;
+import lombok.experimental.NonFinal;
 import net.mexish.libs.netbasic.channel.ServerConnection;
 import net.mexish.libs.netbasic.transport.impl.TcpProfile;
 import net.mexish.libs.netbasic.transport.impl.UdsProfile;
@@ -37,14 +37,14 @@ public final class MexicanWebServer extends PageManager {
         val sockName = config.sockName();
         val profile = sockName == null ? new TcpProfile(0, config.host(), config.port()) : new UdsProfile(0, sockName);
 
-        val conn = new ServerConnection(profile).protocolLayer(pipe -> {
+        val connection = new ServerConnection(profile).protocolLayer(pipe -> {
             pipe.addLast(new HttpServerCodec());
             pipe.addLast(new HttpObjectAggregator(1048576));
             pipe.addLast(new ChunkedWriteHandler());
             pipe.addLast(new HttpRequestHandler(this));
         });
 
-        val future = conn.bind();
+        val future = connection.bind();
 
         if (!blocking) {
             return;

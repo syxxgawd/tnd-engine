@@ -6,8 +6,6 @@ import lombok.AccessLevel;
 import lombok.NonNull;
 import lombok.experimental.FieldDefaults;
 import lombok.val;
-import net.mexish.libs.commons.util.ModernReferenceMap;
-import net.mexish.libs.commons.util.NuclearReferenceMap;
 import net.mexish.tnd.context.RequestProcessingContext;
 import net.mexish.tnd.exception.RouteMissingException;
 import net.mexish.tnd.exception.UnauthorizedException;
@@ -18,12 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public abstract class RouteManager {
 
-    Map<HttpMethod, NuclearReferenceMap<String, Route>> routes =
+    Map<HttpMethod, Map<String, Route>> routes =
             new ConcurrentHashMap<>();
 
     public Route routeGet(final @NonNull Route route) {
         synchronized (routes) {
-            val map = routes.getOrDefault(HttpMethod.GET, NuclearReferenceMap.create(ModernReferenceMap.RefType.STRONG, ModernReferenceMap.RefType.STRONG));
+            val map = routes.getOrDefault(HttpMethod.GET, new ConcurrentHashMap<>());
             map.put(route.path(), route);
             routes.put(HttpMethod.GET, map);
         }
@@ -33,7 +31,7 @@ public abstract class RouteManager {
 
     public Route routePost(final @NonNull Route route) {
         synchronized (routes) {
-            val map = routes.getOrDefault(HttpMethod.POST, NuclearReferenceMap.create(ModernReferenceMap.RefType.STRONG, ModernReferenceMap.RefType.STRONG));
+            val map = routes.getOrDefault(HttpMethod.POST, new ConcurrentHashMap<>());
             map.put(route.path(), route);
             routes.put(HttpMethod.POST, map);
         }

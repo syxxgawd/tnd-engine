@@ -4,7 +4,7 @@ import lombok.*;
 import lombok.experimental.Accessors;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
-import net.mexish.tnd.auth.AuthProvider;
+import net.mexish.tnd.middleware.MiddleWare;
 import net.mexish.tnd.context.RequestProcessingContext;
 import net.mexish.tnd.exception.UnauthorizedException;
 
@@ -24,22 +24,23 @@ public final class Route {
     String path;
     Consumer<RequestProcessingContext> process;
 
-    boolean async;
+    ExecutorService executor;
 
-    @NonFinal AuthProvider auth;
-
-    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+    @NonFinal MiddleWare middleWare;
 
     public void execute(final @NonNull RequestProcessingContext ctx) throws UnauthorizedException {
-        val req = ctx.raw();
-
-        if ((group != null && !group.authProvider().authenticate(req))
-                || (auth != null && !auth.authenticate(req))) {
-            throw new UnauthorizedException();
+        if (group != null) {
+            group.middleWare().process(ctx);
+        } else if (middleWare != null) {
+            middleWare.process(ctx);
         }
 
-        if (async) {
-            EXECUTOR.execute(() -> process.accept(ctx));
+        if (ctx.hasResponded()) {
+            return;
+        }
+
+        if (executor != null) {
+            executor.execute(() -> process.accept(ctx));
         } else {
             process.accept(ctx);
         }

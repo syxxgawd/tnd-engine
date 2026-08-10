@@ -29,13 +29,18 @@ public final class HttpRequestHandler extends SimpleChannelInboundHandler<FullHt
             ctx.writeAndFlush(new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.CONTINUE));
         }
 
-        val procCtx = new RequestProcessingContext(req, ctx);
+        val procCtx = new RequestProcessingContext(req, ctx, core);
 
         try {
             core.execute(procCtx);
         } catch (final RouteMissingException ex) {
             procCtx.terminate(HttpResponseStatus.NOT_FOUND, "not found - tnd");
         } catch (final UnauthorizedException ex) {
+            if (core.getConfig().suppressUnauthorized()) {
+                procCtx.terminate(HttpResponseStatus.NOT_FOUND, "not found - tnd");
+                return;
+            }
+
             procCtx.terminate(HttpResponseStatus.UNAUTHORIZED, "unauthorized - tnd");
         } catch (final Throwable t) {
             procCtx.terminate(HttpResponseStatus.INTERNAL_SERVER_ERROR, "internal server err - tnd");
